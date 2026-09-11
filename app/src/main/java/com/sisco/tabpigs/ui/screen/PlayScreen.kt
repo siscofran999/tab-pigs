@@ -74,7 +74,7 @@ fun PlayScreen(
     var level by remember { mutableIntStateOf(INIT_LEVEL) }
     var targetScore by remember { mutableIntStateOf(INIT_TARGET_POINT) }
 
-    var isGameRunning by remember { mutableStateOf(true) }
+    var isGameRunning by remember { mutableStateOf(false) }
     var activeMoleIndex by remember { mutableIntStateOf(-1) }
     var timeLeftProgress by remember { mutableFloatStateOf(0f) }
 
@@ -97,6 +97,9 @@ fun PlayScreen(
     var floatingText by remember { mutableStateOf(listOf<FloatingTextData>()) }
 
     var safeSpawnsBomb by remember { mutableIntStateOf(0) }
+
+    var isCountingDown by remember { mutableStateOf(true) }
+    var countdownValue by remember { mutableIntStateOf(3) }
 
     LaunchedEffect(currentSlotData.level) {
         level = currentSlotData.level
@@ -362,13 +365,44 @@ fun PlayScreen(
                     targetScore += level + 2
                     score = 0
                     timeLeftProgress = 0f
-                    isGameRunning = true // Restart game
+
+                    countdownValue = 3       // Reset angka ke 3
+                    isCountingDown = true
+
                     coroutineScope.launch {
                         saveGameRepo.updateSlot(SaveSlotData(id = saveSlotId, level = level, isEmpty = false, targetScore = targetScore))
                     }
                 }
             }
         )
+    }
+
+    if (isCountingDown) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (countdownValue > 0) countdownValue.toString() else stringResource(R.string.tap_tap),
+                color = Color.White,
+                fontSize = 90.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        LaunchedEffect(isCountingDown) {
+            if (isCountingDown) {
+                while (countdownValue > 0) {
+                    delay(1000L) // Jeda 1 detik
+                    countdownValue -= 1
+                }
+                delay(500L) // Tahan sebentar tulisan "MULAI!" di layar
+                isCountingDown = false // Hilangkan layar abu-abu
+                isGameRunning = true   // BARU MULAI GAME-NYA DI SINI!
+            }
+        }
     }
 }
 

@@ -8,4 +8,5 @@
     <string name="value_point">%s /</string>
     <string name="choose_slot">CHOOSE SLOT</string>
     <string name="your_progress_game">Choose your game progress</string>
+    <string name="tap_tap" translatable="false">Tap Tap!</string>
 </resources>
