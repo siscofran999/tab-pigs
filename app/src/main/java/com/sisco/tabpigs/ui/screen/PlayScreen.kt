@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -166,9 +167,10 @@ fun PlayScreen(
         )
 
         Image(
-            painter = painterResource(id = R.drawable.bg_whack_mole),
+            painter = painterResource(id = R.drawable.bg_whack_mole_lv1_10_3),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -305,15 +307,15 @@ fun PlayScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.img_mud_new),
+                                painter = painterResource(id = R.drawable.ic_mole),
                                 contentDescription = null
                             )
 
                             if (isShowingPig) {
-                                val itemImage = when (activeItemType) {
-                                    ItemType.BOMB -> R.drawable.ic_bomb
-                                    ItemType.GOLDEN -> R.drawable.ic_golden_pig
-                                    ItemType.NORMAL -> R.drawable.ic_pig
+                                val (itemImage, itemPadding) = when (activeItemType) {
+                                    ItemType.BOMB -> R.drawable.ic_pig_bomb to PaddingValues(bottom = 27.dp)
+                                    ItemType.GOLDEN -> R.drawable.ic_golden_pig_2 to PaddingValues(bottom = 27.dp, end = 4.dp)
+                                    ItemType.NORMAL -> R.drawable.ic_pig_2 to PaddingValues(bottom = 23.dp, end = 2.dp)
                                 }
                                 Image(
                                     painter = painterResource(id = itemImage),
@@ -323,7 +325,7 @@ fun PlayScreen(
                                             translationY = pigTranslationY
                                             alpha = pigAlpha
                                         }
-                                        .padding(bottom = 8.dp, start = 4.dp)
+                                        .padding(itemPadding)
                                 )
                             }
 
