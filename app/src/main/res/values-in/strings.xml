@@ -1,8 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="point_you">Point yang kamu dapat:</string>
     <string name="next">Lanjut</string>
     <string name="value_point">%s /</string>
     <string name="choose_slot">PILIH SLOT</string>
     <string name="your_progress_game">Tentukan progress gamemu</string>
+    <string name="boss_hp_left">Sisa HP Boss:</string>
+    <string name="time_left">Sisa waktu:</string>
+    <string name="retry">Coba Lagi</string>
+    <string name="menu">Menu</string>
 </resources>

@@ -9,4 +9,8 @@
     <string name="choose_slot">CHOOSE SLOT</string>
     <string name="your_progress_game">Choose your game progress</string>
     <string name="tap_tap" translatable="false">Tap Tap!</string>
+    <string name="boss_hp_left">Boss HP left:</string>
+    <string name="time_left">Time left:</string>
+    <string name="retry">Retry</string>
+    <string name="menu">Menu</string>
 </resources>

@@ -26,7 +26,13 @@ fun GameNavigation() {
     val currentRoute = navBackStackEntry?.destination?.route
     val isGameRunning = currentRoute == "$NAV_PLAY_SCREEN/{slotId}"
     var isMuted by remember { mutableStateOf(false) }
-    BackgroundMusicManager(isGameRunning, isMuted)
+    var isBossBattle by remember { mutableStateOf(false) }
+
+    BackgroundMusicManager(
+        isGameRunning = isGameRunning,
+        isMuted = isMuted,
+        isBossBattle = isGameRunning && isBossBattle
+    )
 
     NavHost(navController = navController, startDestination = NAV_MAIN_MENU) {
         composable(NAV_MAIN_MENU) {
@@ -47,14 +53,18 @@ fun GameNavigation() {
         composable(
             route = "$NAV_PLAY_SCREEN/{slotId}",
             arguments = listOf(
-                navArgument("slotId") { type= NavType.IntType }
+                navArgument("slotId") { type = NavType.IntType }
             )) { backStackEntry ->
             val slotId = backStackEntry.arguments?.getInt("slotId") ?: 1
             PlayScreen(
                 onNavigateBack = {
+                    isBossBattle = false
                     navController.popBackStack(NAV_MAIN_MENU, inclusive = false)
                 },
-                saveSlotId = slotId
+                saveSlotId = slotId,
+                onBossModeChanged = { inBossArena ->
+                    isBossBattle = inBossArena
+                }
             )
         }
 

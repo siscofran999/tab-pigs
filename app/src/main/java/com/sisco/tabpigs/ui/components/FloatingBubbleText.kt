@@ -60,7 +60,7 @@ fun FloatingBubbleText(
     val (text, fillColor) = when (itemType) {
         ItemType.NORMAL -> "+1" to Color(0xFF4ADE80)
         ItemType.BOMB -> "-1" to Color(0xFFF87171)
-        ItemType.GOLDEN -> "+4" to Color(0xFFFFD54F)
+        ItemType.GOLDEN -> "+3" to Color(0xFFFFD54F)
     }
 
     Box(
