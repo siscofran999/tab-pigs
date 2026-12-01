@@ -7,12 +7,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,8 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,12 +32,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,6 +67,7 @@ import com.sisco.tabpigs.utils.rememberInterstitialAd
 import com.sisco.tabpigs.utils.rememberSoundManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -74,6 +79,7 @@ fun PlayScreen(
     var score by remember { mutableIntStateOf(0) }
     var level by remember { mutableIntStateOf(INIT_LEVEL) }
     var targetScore by remember { mutableIntStateOf(INIT_TARGET_POINT) }
+    val totalTime by remember { mutableLongStateOf(25000L) }
 
     var isGameRunning by remember { mutableStateOf(false) }
     var activeMoleIndex by remember { mutableIntStateOf(-1) }
@@ -110,7 +116,6 @@ fun PlayScreen(
     // --- Timer ---
     LaunchedEffect(isGameRunning) {
         if (isGameRunning) {
-            val totalTime = 25000L
             val interval = 100L
             var timeElapsed = 0L
 
@@ -167,7 +172,7 @@ fun PlayScreen(
         )
 
         Image(
-            painter = painterResource(id = R.drawable.bg_whack_mole_lv1_10_3),
+            painter = painterResource(id = R.drawable.bg_whack_mole_lv1_10),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
@@ -178,74 +183,153 @@ fun PlayScreen(
             Spacer(modifier = Modifier.height(86.dp)) // Jarak pengganti Appbar
 
             // Baris Status: Skor, Level, Timer
-            Row(
+            val brownBorder = colorResource(id = R.color.color_4a2306)
+
+            // 1. Hitung progress & persen otomatis dari score dan targetScore
+            val levelProgress = (score.toFloat() / targetScore.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val progressPercent = (levelProgress * 100).toInt()
+
+            // 2. Konversi timeLeftProgress (0f..1f elapsed) ke sisa detik (25..0)
+            val remainingFraction = (1f - timeLeftProgress).coerceIn(0f, 1f)
+            val timeLeftSeconds = ceil(remainingFraction * (totalTime / 1000f)).toInt()
+
+            val minutes = (timeLeftSeconds / 60).toString().padStart(2, '0')
+            val seconds = (timeLeftSeconds % 60).toString().padStart(2, '0')
+            val formattedTime = "$minutes:$seconds"
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .background(
+                        color = Color(0xD9FFF8E7),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .border(
+                        width = 2.5.dp,
+                        color = brownBorder,
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                // Komponen Poin
-                Box(contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(90.dp, 30.dp)
-                        .background(color = Color.White, shape = RoundedCornerShape(10.dp))
-                        .border(
-                            width = 3.dp,
-                            color = Color.Black,
-                            shape = RoundedCornerShape(10.dp)
-                        )) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = R.drawable.star), // Anggap ini R.drawable.star
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // LEVEL
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.Start
+                    ) {
                         Text(
-                            text = "${score.toString().padStart(2, '0')} /",
-                            fontSize = 18.sp,
+                            text = "LEVEL",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = brownBorder.copy(alpha = 0.7f)
                         )
-                        Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = "$targetScore",
-                            fontSize = 12.sp,
+                            text = level.toString().padStart(2, '0'),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = brownBorder
+                        )
+                    }
+
+                    // SCORE
+                    Column(
+                        modifier = Modifier.weight(1.2f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "SCORE",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = brownBorder.copy(alpha = 0.7f)
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(id = R.drawable.star),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = score.toString().padStart(2, '0'),
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF2E7D32)
+                            )
+                            Text(
+                                text = " / $targetScore",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = brownBorder.copy(alpha = 0.8f),
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
+
+                    // TIME
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            text = "TIME",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = brownBorder.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            text = formattedTime,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (timeLeftSeconds <= 5) colorResource(id = R.color.red) else brownBorder
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Komponen Level
-                Text(
-                    text = stringResource(id = R.string.value_level, level),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorResource(id = R.color.yellow), // Sesuaikan dengan warnamu
-                    modifier = Modifier
-                        .background(brush = bgGradientLv, shape = RoundedCornerShape(8.dp))
-                        .border(
-                            width = 3.dp,
-                            color = colorResource(id = R.color.color_4a2306),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Progress Bar Waktu
-                LinearProgressIndicator(
-                    progress = { timeLeftProgress },
+                // Progress Bar Target Skor
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(16.dp),
-                    color = colorResource(id = R.color.red), // Sesuaikan
-                    trackColor = Color.White
-                )
+                        .height(12.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFD7C8B2))
+                        .border(1.5.dp, brownBorder, CircleShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(levelProgress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(Color(0xFF4CAF50))
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Label LEVEL PROGRESS & Persentase
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "LEVEL PROGRESS",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = brownBorder.copy(alpha = 0.75f)
+                    )
+                    Text(
+                        text = "$progressPercent%",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF2E7D32)
+                    )
+                }
             }
 
             Box(
@@ -313,9 +397,9 @@ fun PlayScreen(
 
                             if (isShowingPig) {
                                 val (itemImage, itemPadding) = when (activeItemType) {
-                                    ItemType.BOMB -> R.drawable.ic_pig_bomb to PaddingValues(bottom = 27.dp)
-                                    ItemType.GOLDEN -> R.drawable.ic_golden_pig_2 to PaddingValues(bottom = 27.dp, end = 4.dp)
-                                    ItemType.NORMAL -> R.drawable.ic_pig_2 to PaddingValues(bottom = 23.dp, end = 2.dp)
+                                    ItemType.BOMB -> R.drawable.ic_pig_bomb_lv1_10 to PaddingValues(bottom = 27.dp)
+                                    ItemType.GOLDEN -> R.drawable.ic_golden_pig_lv_1_10 to PaddingValues(bottom = 27.dp, end = 4.dp)
+                                    ItemType.NORMAL -> R.drawable.ic_pig_lv1_10 to PaddingValues(bottom = 23.dp, end = 2.dp)
                                 }
                                 Image(
                                     painter = painterResource(id = itemImage),

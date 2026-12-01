@@ -121,7 +121,7 @@ fun SaveItem(slot: SaveSlotData, onPlayClick: (Int) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_pig),
+                        painter = painterResource(id = R.drawable.ic_pig_lv1_10),
                         contentDescription = "Pig Icon",
                         modifier = Modifier.size(64.dp)
                     )
