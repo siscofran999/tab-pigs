@@ -23,44 +23,74 @@ import kotlinx.coroutines.launch
 
 class InterstitialAdManager(private val context: Context) {
     private var mInterstitialAd: InterstitialAd? = null
+    private var cachedAppId: String? = null
+    private var cachedAdUnitId: String? = null
+    private var isSdkInitialized: Boolean = false
+    private var isLoading: Boolean = false
 
     fun loadAd(appId: String, adUnitId: String) {
+        cachedAppId = appId
+        cachedAdUnitId = adUnitId
+
+        if (mInterstitialAd != null || isLoading) return
+        isLoading = true
+
         val backgroundScope = CoroutineScope(Dispatchers.IO)
         backgroundScope.launch {
-            MobileAds.initialize(
-                context,
-                InitializationConfig.Builder(appId).build()
-            ) {
-                InterstitialAd.load(
-                    AdRequest.Builder(adUnitId).build(),
-                    object : AdLoadCallback<InterstitialAd> {
-
-                        override fun onAdLoaded(ad: InterstitialAd) {
-                            mInterstitialAd = ad
-                        }
-
-                        override fun onAdFailedToLoad(adError: LoadAdError) {
-                            Log.e("TAG", "onAdFailedToLoad: $adError")
-                            mInterstitialAd = null
-                        }
-                    }
-                )
+            if (isSdkInitialized) {
+                requestInterstitial(adUnitId)
+            } else {
+                MobileAds.initialize(
+                    context,
+                    InitializationConfig.Builder(appId).build()
+                ) {
+                    isSdkInitialized = true
+                    requestInterstitial(adUnitId)
+                }
             }
         }
     }
 
+    private fun requestInterstitial(adUnitId: String) {
+        InterstitialAd.load(
+            AdRequest.Builder(adUnitId).build(),
+            object : AdLoadCallback<InterstitialAd> {
+
+                override fun onAdLoaded(ad: InterstitialAd) {
+                    isLoading = false
+                    mInterstitialAd = ad
+                }
+
+                override fun onAdFailedToLoad(adError: LoadAdError) {
+                    Log.e("TAG", "onAdFailedToLoad: $adError")
+                    isLoading = false
+                    mInterstitialAd = null
+                }
+            }
+        )
+    }
+
+    private fun reloadAd() {
+        val appId = cachedAppId ?: return
+        val adUnitId = cachedAdUnitId ?: return
+        loadAd(appId, adUnitId)
+    }
+
     fun showAd(activity: Activity, onAdDismiss: () -> Unit) {
-        if (mInterstitialAd != null) {
-            mInterstitialAd?.adEventCallback = object : InterstitialAdEventCallback {
+        val ad = mInterstitialAd
+        if (ad != null) {
+            ad.adEventCallback = object : InterstitialAdEventCallback {
                 override fun onAdDismissedFullScreenContent() {
                     Log.d("AdMobHelper", "Ad was dismissed.")
                     mInterstitialAd = null
+                    reloadAd()
                     onAdDismiss()
                 }
 
                 override fun onAdFailedToShowFullScreenContent(error: FullScreenContentError) {
                     Log.e("AdMobHelper", "Ad failed to show: $error")
                     mInterstitialAd = null
+                    reloadAd()
                     onAdDismiss()
                 }
 
@@ -68,8 +98,9 @@ class InterstitialAdManager(private val context: Context) {
                 override fun onAdImpression() {}
                 override fun onAdClicked() {}
             }
-            mInterstitialAd?.show(activity)
-        }else {
+            ad.show(activity)
+        } else {
+            reloadAd()
             onAdDismiss()
         }
     }

@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,20 +50,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sisco.tabpigs.utils.Globals.INIT_LEVEL
-import com.sisco.tabpigs.utils.Globals.INIT_TARGET_POINT
 import com.sisco.tabpigs.R
 import com.sisco.tabpigs.ui.components.BossArenaBoard
 import com.sisco.tabpigs.ui.components.BossHitFloatingText
 import com.sisco.tabpigs.ui.components.BossPhase
 import com.sisco.tabpigs.ui.components.FloatingBubbleText
-import com.sisco.tabpigs.utils.findActivity
 import com.sisco.tabpigs.ui.components.GameStatusDialog
 import com.sisco.tabpigs.utils.FloatingTextData
 import com.sisco.tabpigs.utils.GameSaveRepository
+import com.sisco.tabpigs.utils.Globals.INIT_LEVEL
+import com.sisco.tabpigs.utils.Globals.MAX_LEVEL
 import com.sisco.tabpigs.utils.ItemType
-import com.sisco.tabpigs.utils.SaveSlotData
 import com.sisco.tabpigs.utils.SoundManager
+import com.sisco.tabpigs.utils.findActivity
 import com.sisco.tabpigs.utils.rememberInterstitialAd
 import com.sisco.tabpigs.utils.rememberSoundManager
 import kotlinx.coroutines.delay
@@ -75,13 +73,16 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun PlayScreen(
     onNavigateBack: () -> Unit,
-    saveSlotId: Int = 1,
+    onNavigateToSagaMap: () -> Unit = onNavigateBack,
+    selectedLevel: Int = INIT_LEVEL,
     previewLevel: Int? = null,
     onBossModeChanged: (Boolean) -> Unit = {},
 ) {
+    val startLevel = (previewLevel ?: selectedLevel).coerceIn(1, MAX_LEVEL)
+
     var score by remember { mutableIntStateOf(0) }
-    var level by remember { mutableIntStateOf(previewLevel ?: INIT_LEVEL) }
-    var targetScore by remember { mutableIntStateOf(calculateTargetScore(previewLevel ?: INIT_LEVEL)) }
+    var level by remember { mutableIntStateOf(startLevel) }
+    var targetScore by remember { mutableIntStateOf(calculateTargetScore(startLevel)) }
 
     val isBossLevel = (level % 10 == 0)
     val bossMaxHp = getBossMaxHp(level)
@@ -93,7 +94,7 @@ fun PlayScreen(
     var timeLeftProgress by remember { mutableFloatStateOf(0f) }
 
     // --- State Khusus Boss Level (Kelipatan 10) ---
-    var bossHp by remember { mutableIntStateOf(getBossMaxHp(previewLevel ?: INIT_LEVEL)) }
+    var bossHp by remember { mutableIntStateOf(getBossMaxHp(startLevel)) }
     var bossPhase by remember { mutableStateOf(BossPhase.ACTIVE) }
     var bossHoleIndex by remember { mutableIntStateOf(0) }
     var bombHoleIndex by remember { mutableIntStateOf(-1) }
@@ -115,10 +116,6 @@ fun PlayScreen(
     val saveGameRepo = remember { GameSaveRepository(context) }
     val coroutineScope = rememberCoroutineScope()
 
-    val currentSlotData by saveGameRepo.getSlotById(saveSlotId).collectAsState(
-        initial = SaveSlotData(id = saveSlotId, level = 1, isEmpty = true, targetScore = INIT_TARGET_POINT)
-    )
-
     var floatingText by remember { mutableStateOf(listOf<FloatingTextData>()) }
 
     var safeSpawnsBomb by remember { mutableIntStateOf(0) }
@@ -137,6 +134,25 @@ fun PlayScreen(
         bossFloatingTexts = emptyList()
     }
 
+    fun showAdThen(action: () -> Unit) {
+        if (activity != null) {
+            adManager.showAd(activity) {
+                activity.runOnUiThread {
+                    action()
+                }
+            }
+        } else {
+            action()
+        }
+    }
+
+    // Simpan progres segera saat level berhasil dimenangkan (aman meski pemain menutup aplikasi saat iklan)
+    LaunchedEffect(showDialog, isGameOver) {
+        if (showDialog && !isGameOver && previewLevel == null) {
+            saveGameRepo.unlockLevel(level + 1)
+        }
+    }
+
     // Beritahu BackgroundMusicManager saat masuk / keluar arena Boss
     DisposableEffect(isBossLevel, previewLevel) {
         if (previewLevel == null) {
@@ -146,14 +162,6 @@ fun PlayScreen(
             if (previewLevel == null) {
                 onBossModeChanged(false)
             }
-        }
-    }
-
-    LaunchedEffect(currentSlotData.level, previewLevel) {
-        if (previewLevel == null) {
-            level = currentSlotData.level
-            targetScore = calculateTargetScore(currentSlotData.level)
-            resetBossState(currentSlotData.level)
         }
     }
 
@@ -667,7 +675,9 @@ fun PlayScreen(
             onMenuClick = if (isBossLevel && isGameOver) {
                 {
                     showDialog = false
-                    onNavigateBack()
+                    showAdThen {
+                        onNavigateBack()
+                    }
                 }
             } else null,
             onActionClick = {
@@ -675,50 +685,43 @@ fun PlayScreen(
                 if (isGameOver) {
                     if (isBossLevel) {
                         // Rematch langsung Boss Level setelah iklan
-                        val startRetry = {
+                        showAdThen {
                             timeLeftProgress = 0f
                             resetBossState(level)
                             countdownValue = 3
                             isCountingDown = true
                         }
-                        if (activity != null) {
-                            adManager.showAd(activity) {
-                                activity.runOnUiThread {
-                                    startRetry()
-                                }
-                            }
-                        } else {
-                            startRetry()
-                        }
                     } else {
-                        if (activity != null) {
-                            adManager.showAd(activity) {
-                                activity.runOnUiThread {
-                                    onNavigateBack()
-                                }
-                            }
-                        } else {
+                        showAdThen {
                             onNavigateBack()
                         }
                     }
                 } else {
-                    // next level
-                    level += 1
-                    targetScore = calculateTargetScore(level)
-                    score = 0
-                    timeLeftProgress = 0f
-                    activeMoles = emptyList()
-                    safeSpawnsBomb = 0
-                    lastInteractedHole = -1
-
-                    // Reset state Boss untuk persiapan level kelipatan 10 berikutnya
-                    resetBossState(level)
-
-                    countdownValue = 3       // Reset angka ke 3
-                    isCountingDown = true
-
+                    val nextUnlockedLevel = level + 1
                     coroutineScope.launch {
-                        saveGameRepo.updateSlot(SaveSlotData(id = saveSlotId, level = level, isEmpty = false, targetScore = targetScore))
+                        saveGameRepo.unlockLevel(nextUnlockedLevel)
+                    }
+
+                    // Tampilkan iklan terlebih dahulu sebelum lanjut ke level berikutnya / ke Saga Map
+                    showAdThen {
+                        if (level >= MAX_LEVEL) {
+                            // Sudah menamatkan level maksimal saat ini (Lv 10) -> langsung ke Saga Map
+                            onNavigateToSagaMap()
+                        } else {
+                            // Lanjut ke level berikutnya
+                            level = nextUnlockedLevel
+                            targetScore = calculateTargetScore(level)
+                            score = 0
+                            timeLeftProgress = 0f
+                            activeMoles = emptyList()
+                            safeSpawnsBomb = 0
+                            lastInteractedHole = -1
+
+                            resetBossState(level)
+
+                            countdownValue = 3       // Reset angka ke 3
+                            isCountingDown = true
+                        }
                     }
                 }
             }
@@ -776,13 +779,13 @@ private data class LevelBalanceConfig(
 /**
  * Target skor ramah kasual (cocok dimainkan santai 1 tangan) dan skalabel hingga level 100.
  * Dikelompokkan per 10 level (tier) agar cocok dengan pergantian tema/aset di tiap chapter.
- * Lv 1-10: 15, 18, 21, 24, 27, 30, 33, 36, 39, 42
+ * Lv 1-10: 21, 24, 27, 30, 33, 36, 39, 42, 45, 48
  */
 private fun calculateTargetScore(level: Int): Int {
     val safeLevel = level.coerceAtLeast(1)
     val tier = (safeLevel - 1) / 10
     val stageInTier = (safeLevel - 1) % 10
-    val tierBase = (15 + tier * 3).coerceAtMost(30)
+    val tierBase = (21 + tier * 3).coerceAtMost(30)
     return (tierBase + stageInTier * 3).coerceAtMost(60)
 }
 

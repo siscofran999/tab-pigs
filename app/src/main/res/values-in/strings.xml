@@ -8,4 +8,7 @@
     <string name="time_left">Sisa waktu:</string>
     <string name="retry">Coba Lagi</string>
     <string name="menu">Menu</string>
+    <string name="saga_map_title">PETA LEVEL</string>
+    <string name="play_level">MAIN LV. %d</string>
+    <string name="play_boss_level">LAWAN BOSS LV. %d</string>
 </resources>

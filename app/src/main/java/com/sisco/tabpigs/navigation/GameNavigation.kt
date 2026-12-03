@@ -8,23 +8,23 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.sisco.tabpigs.utils.Globals.NAV_MAIN_MENU
-import com.sisco.tabpigs.utils.Globals.NAV_PLAY_SCREEN
+import androidx.navigation.navArgument
 import com.sisco.tabpigs.ui.screen.MainMenuScreen
 import com.sisco.tabpigs.ui.screen.PlayScreen
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.navArgument
-import com.sisco.tabpigs.ui.screen.SaveScreen
+import com.sisco.tabpigs.ui.screen.SagaMapScreen
 import com.sisco.tabpigs.utils.BackgroundMusicManager
-import com.sisco.tabpigs.utils.Globals.NAV_SAVE_SCREEN
+import com.sisco.tabpigs.utils.Globals.NAV_MAIN_MENU
+import com.sisco.tabpigs.utils.Globals.NAV_PLAY_SCREEN
+import com.sisco.tabpigs.utils.Globals.NAV_SAGA_MAP_SCREEN
 
 @Composable
 fun GameNavigation() {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isGameRunning = currentRoute == "$NAV_PLAY_SCREEN/{slotId}"
+    val isGameRunning = currentRoute == "$NAV_PLAY_SCREEN/{level}"
     var isMuted by remember { mutableStateOf(false) }
     var isBossBattle by remember { mutableStateOf(false) }
 
@@ -37,11 +37,11 @@ fun GameNavigation() {
     NavHost(navController = navController, startDestination = NAV_MAIN_MENU) {
         composable(NAV_MAIN_MENU) {
             MainMenuScreen(
-                onPlayClick = { slotId ->
-                    navController.navigate("$NAV_PLAY_SCREEN/$slotId")
+                onPlayClick = { level ->
+                    navController.navigate("$NAV_PLAY_SCREEN/$level")
                 },
-                onNavigateToSaveScreen = {
-                    navController.navigate(NAV_SAVE_SCREEN)
+                onNavigateToSagaMap = {
+                    navController.navigate(NAV_SAGA_MAP_SCREEN)
                 },
                 isMuted = isMuted,
                 onMuteToggle = {
@@ -51,30 +51,38 @@ fun GameNavigation() {
         }
 
         composable(
-            route = "$NAV_PLAY_SCREEN/{slotId}",
+            route = "$NAV_PLAY_SCREEN/{level}",
             arguments = listOf(
-                navArgument("slotId") { type = NavType.IntType }
-            )) { backStackEntry ->
-            val slotId = backStackEntry.arguments?.getInt("slotId") ?: 1
+                navArgument("level") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val selectedLevel = backStackEntry.arguments?.getInt("level") ?: 1
             PlayScreen(
                 onNavigateBack = {
                     isBossBattle = false
-                    navController.popBackStack(NAV_MAIN_MENU, inclusive = false)
+                    navController.popBackStack()
                 },
-                saveSlotId = slotId,
+                onNavigateToSagaMap = {
+                    isBossBattle = false
+                    navController.navigate(NAV_SAGA_MAP_SCREEN) {
+                        popUpTo(NAV_MAIN_MENU) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                selectedLevel = selectedLevel,
                 onBossModeChanged = { inBossArena ->
                     isBossBattle = inBossArena
                 }
             )
         }
 
-        composable(NAV_SAVE_SCREEN) {
-            SaveScreen(
+        composable(NAV_SAGA_MAP_SCREEN) {
+            SagaMapScreen(
                 onNavigateBack = {
                     navController.popBackStack(NAV_MAIN_MENU, inclusive = false)
                 },
-                onPlayClick = { slotId ->
-                    navController.navigate("$NAV_PLAY_SCREEN/$slotId")
+                onLevelClick = { level ->
+                    navController.navigate("$NAV_PLAY_SCREEN/$level")
                 }
             )
         }

@@ -15,29 +15,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.sisco.tabpigs.R
 import com.sisco.tabpigs.utils.GameSaveRepository
-import com.sisco.tabpigs.utils.SaveSlotData
+import com.sisco.tabpigs.utils.Globals
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
-fun MainMenuScreen(onPlayClick: (Int) -> Unit, onNavigateToSaveScreen: () -> Unit, isMuted: Boolean, onMuteToggle: () -> Unit) {
-
+fun MainMenuScreen(
+    onPlayClick: (Int) -> Unit,
+    onNavigateToSagaMap: () -> Unit,
+    isMuted: Boolean,
+    onMuteToggle: () -> Unit
+) {
+    val isInPreview = LocalInspectionMode.current
     val context = LocalContext.current
-    val saveGameRepo = remember { GameSaveRepository(context) }
-    val initSlots = listOf(
-        SaveSlotData(id = 1, level = 0, isEmpty = true),
-        SaveSlotData(id = 2, level = 0, isEmpty = true),
-        SaveSlotData(id = 3, level = 0, isEmpty = true)
-    )
-    val slots by saveGameRepo.getSlots.collectAsState(initial = initSlots)
+    val saveGameRepo = remember(isInPreview) {
+        if (isInPreview) null else GameSaveRepository(context)
+    }
+    val hasSaveData by if (saveGameRepo != null) {
+        saveGameRepo.hasSaveData.collectAsState(initial = null)
+    } else {
+        remember { mutableStateOf<Boolean?>(false) }
+    }
+    val coroutineScope = rememberCoroutineScope()
 
     Box(modifier = Modifier.fillMaxSize()) {
 
@@ -50,18 +62,19 @@ fun MainMenuScreen(onPlayClick: (Int) -> Unit, onNavigateToSaveScreen: () -> Uni
 
         val img = if (isMuted) {
             R.drawable.ic_mute
-        }else {
+        } else {
             R.drawable.ic_unmute
         }
         Image(
             painter = painterResource(id = img),
             contentDescription = "volume",
-            modifier = Modifier.align(Alignment.TopEnd)
+            modifier = Modifier
+                .align(Alignment.TopEnd)
                 .padding(top = 36.dp, end = 24.dp)
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
-                ){
+                ) {
                     onMuteToggle.invoke()
                 }
         )
@@ -101,11 +114,15 @@ fun MainMenuScreen(onPlayClick: (Int) -> Unit, onNavigateToSaveScreen: () -> Uni
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
                 ) {
-                    val isAllEmpty = slots.all { it.isEmpty }
-                    if (isAllEmpty) {
-                        onPlayClick(1)
-                    }else {
-                        onNavigateToSaveScreen()
+                    // Belum ada save data -> langsung ke PlayScreen Level 1
+                    // Sudah ada save data -> buka SagaMapScreen
+                    coroutineScope.launch {
+                        val hasData = hasSaveData ?: saveGameRepo?.hasSaveData?.first() ?: false
+                        if (hasData) {
+                            onNavigateToSagaMap()
+                        } else {
+                            onPlayClick(Globals.INIT_LEVEL)
+                        }
                     }
                 }
             )
@@ -129,5 +146,5 @@ fun MainMenuScreen(onPlayClick: (Int) -> Unit, onNavigateToSaveScreen: () -> Uni
 @Preview(showSystemUi = true)
 @Composable
 fun MainMenuScreenPreview() {
-    MainMenuScreen(onPlayClick = {}, onNavigateToSaveScreen = {}, isMuted = true, onMuteToggle = {})
+    MainMenuScreen(onPlayClick = {}, onNavigateToSagaMap = {}, isMuted = true, onMuteToggle = {})
 }

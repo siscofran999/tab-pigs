@@ -13,4 +13,7 @@
     <string name="time_left">Time left:</string>
     <string name="retry">Retry</string>
     <string name="menu">Menu</string>
+    <string name="saga_map_title">LEVEL MAP</string>
+    <string name="play_level">PLAY LV. %d</string>
+    <string name="play_boss_level">PLAY BOSS LV. %d</string>
 </resources>
