@@ -59,6 +59,7 @@ import com.sisco.tabpigs.R
 import com.sisco.tabpigs.ui.components.OutlinedText
 import com.sisco.tabpigs.utils.GameSaveRepository
 import com.sisco.tabpigs.utils.Globals
+import com.sisco.tabpigs.utils.getLevelThemeAssets
 import kotlin.math.roundToInt
 
 // Rasio default potongan peta (1080 x 2160) sebagai fallback jika intrinsicSize belum tersedia
@@ -77,7 +78,8 @@ private data class LevelNodePosition(
 
 private data class SagaPageConfig(
     @DrawableRes val backgroundRes: Int,
-    val nodes: List<LevelNodePosition>
+    val nodes: List<LevelNodePosition>,
+    @DrawableRes val topTransitionRes: Int? = null
 )
 
 // =====================================================================
@@ -93,13 +95,31 @@ private val PAGE_1_5_POSITIONS = listOf(
     LevelNodePosition(level = 5, x = 0.56f, y = 0.94f),
 )
 
-// Potongan 2 (Bawah): bg_level_map_6_10.webp -> Level 6 turun ke Level 10 (Boss)
+// Potongan 2: bg_level_map_6_10.webp -> Level 6 turun ke Level 10 (Boss)
 private val PAGE_6_10_POSITIONS = listOf(
     LevelNodePosition(level = 6, x = 0.50f, y = 0.12f),
     LevelNodePosition(level = 7, x = 0.50f, y = 0.28f),
     LevelNodePosition(level = 8, x = 0.30f, y = 0.46f),
     LevelNodePosition(level = 9, x = 0.64f, y = 0.62f),
     LevelNodePosition(level = 10, x = 0.50f, y = 0.80f),
+)
+
+// Potongan 3: bg_level_map_11_15.webp -> Level 11 turun ke Level 15
+private val PAGE_11_15_POSITIONS = listOf(
+    LevelNodePosition(level = 11, x = 0.42f, y = 0.18f),
+    LevelNodePosition(level = 12, x = 0.52f, y = 0.30f),
+    LevelNodePosition(level = 13, x = 0.42f, y = 0.46f),
+    LevelNodePosition(level = 14, x = 0.58f, y = 0.62f),
+    LevelNodePosition(level = 15, x = 0.48f, y = 0.82f),
+)
+
+// Potongan 4 (Bawah): bg_level_map_16_20.webp -> Level 16 turun ke Level 20 (Boss)
+private val PAGE_16_20_POSITIONS = listOf(
+    LevelNodePosition(level = 16, x = 0.52f, y = 0.12f),
+    LevelNodePosition(level = 17, x = 0.50f, y = 0.30f),
+    LevelNodePosition(level = 18, x = 0.40f, y = 0.46f),
+    LevelNodePosition(level = 19, x = 0.54f, y = 0.60f),
+    LevelNodePosition(level = 20, x = 0.50f, y = 0.80f),
 )
 
 private val SAGA_PAGES = listOf(
@@ -110,6 +130,15 @@ private val SAGA_PAGES = listOf(
     SagaPageConfig(
         backgroundRes = R.drawable.bg_level_map_6_10,
         nodes = PAGE_6_10_POSITIONS
+    ),
+    SagaPageConfig(
+        backgroundRes = R.drawable.bg_level_map_11_15,
+        nodes = PAGE_11_15_POSITIONS,
+        topTransitionRes = R.drawable.ic_grass_transition_1
+    ),
+    SagaPageConfig(
+        backgroundRes = R.drawable.bg_level_map_16_20,
+        nodes = PAGE_16_20_POSITIONS
     )
 )
 
@@ -154,6 +183,7 @@ fun SagaMapScreen(
                 SagaMapPage(
                     backgroundRes = page.backgroundRes,
                     nodes = page.nodes,
+                    topTransitionRes = page.topTransitionRes,
                     highestUnlockedLevel = highestUnlockedLevel,
                     currentPigLevel = currentPigLevel,
                     onLevelClick = onLevelClick,
@@ -231,6 +261,7 @@ fun SagaMapScreen(
 
         // Tombol Cepat "MAIN LV. X" di bawah untuk kenyamanan bermain 1 tangan
         val isCurrentBoss = currentPigLevel % 10 == 0
+        val currentThemeAssets = getLevelThemeAssets(currentPigLevel)
         val buttonGradient = Brush.verticalGradient(
             colors = if (isCurrentBoss) {
                 listOf(Color(0xFFEF5350), Color(0xFFC62828))
@@ -260,7 +291,7 @@ fun SagaMapScreen(
             ) {
                 Image(
                     painter = painterResource(
-                        id = if (isCurrentBoss) R.drawable.ic_golden_pig_lv_1_10 else R.drawable.ic_pig_lv1_10
+                        id = if (isCurrentBoss) currentThemeAssets.goldenPigRes else currentThemeAssets.normalPigRes
                     ),
                     contentDescription = null,
                     modifier = Modifier.size(28.dp)
@@ -287,7 +318,8 @@ private fun SagaMapPage(
     highestUnlockedLevel: Int,
     currentPigLevel: Int,
     onLevelClick: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @DrawableRes topTransitionRes: Int? = null
 ) {
     val density = LocalDensity.current
     val backgroundPainter = painterResource(id = backgroundRes)
@@ -313,6 +345,36 @@ private fun SagaMapPage(
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize()
         )
+
+        // Gambar transisi antar chapter tepat di perbatasan atas potongan peta (menutup garis potong antar biome)
+        topTransitionRes?.let { transitionRes ->
+            val transitionPainter = painterResource(id = transitionRes)
+            val transitionAspectRatio = remember(transitionPainter) {
+                val intrinsic = transitionPainter.intrinsicSize
+                if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) {
+                    intrinsic.width / intrinsic.height
+                } else {
+                    8f
+                }
+            }
+            val transitionHeightPx = pageWidthPx / transitionAspectRatio
+
+            Image(
+                painter = transitionPainter,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(transitionAspectRatio)
+                    .align(Alignment.TopCenter)
+                    .offset {
+                        IntOffset(
+                            x = 0,
+                            y = -(transitionHeightPx * 0.62f).roundToInt()
+                        )
+                    }
+            )
+        }
 
         nodes.forEach { node ->
             val level = node.level
@@ -351,6 +413,8 @@ private fun SagaLevelNode(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val themeAssets = getLevelThemeAssets(level)
+
     // Animasi mantul lembut khusus untuk posisi Pig pemain saat ini
     val infiniteTransition = rememberInfiniteTransition(label = "PigIdleBounce")
     val bounceOffsetY by infiniteTransition.animateFloat(
@@ -385,9 +449,9 @@ private fun SagaLevelNode(
         val pigSize = maxWidth * 0.64f
         val starSize = maxWidth * 0.24f
 
-        // Gundukan tanah ic_mole sebagai titik pijakan level di jalur peta
+        // Gundukan tanah sesuai chapter level (Lv 1-10 vs Lv 11-20)
         Image(
-            painter = painterResource(id = R.drawable.ic_mole),
+            painter = painterResource(id = themeAssets.holeRes),
             contentDescription = "Level $level",
             contentScale = ContentScale.Fit,
             modifier = Modifier
@@ -397,9 +461,9 @@ private fun SagaLevelNode(
                 .alpha(moleAlpha)
         )
 
-        // Karakter Babi: ic_pig_lv1_10 pada posisi pemain saat ini, atau ic_golden_pig_lv_1_10 pada Boss Lv 10
+        // Karakter Babi sesuai chapter: Normal Pig pada posisi pemain saat ini, atau Golden Pig pada Boss (10/20)
         if (isCurrent || isBoss) {
-            val pigRes = if (isBoss) R.drawable.ic_golden_pig_lv_1_10 else R.drawable.ic_pig_lv1_10
+            val pigRes = if (isBoss) themeAssets.goldenPigRes else themeAssets.normalPigRes
             val pigAlpha = if (isUnlocked) 1f else 0.6f
             Image(
                 painter = painterResource(id = pigRes),
@@ -453,13 +517,13 @@ private fun SagaLevelNode(
     }
 }
 
-@Preview(showSystemUi = true, name = "Saga Map Gabungan (Lv 1-10)")
+@Preview(showSystemUi = true, name = "Saga Map Gabungan (Lv 1-20)")
 @Composable
 fun SagaMapFullPreview() {
     SagaMapScreen(
         onNavigateBack = {},
         onLevelClick = {},
-        previewUnlockedLevel = 1
+        previewUnlockedLevel = 11
     )
 }
 
@@ -487,4 +551,55 @@ fun SagaMapPage6To10Preview() {
         onLevelClick = {},
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+@Preview(showBackground = true, widthDp = 390, name = "Potongan 3 (Lv 11-15)")
+@Composable
+fun SagaMapPage11To15Preview() {
+    SagaMapPage(
+        backgroundRes = R.drawable.bg_level_map_11_15,
+        nodes = PAGE_11_15_POSITIONS,
+        topTransitionRes = R.drawable.ic_grass_transition_1,
+        highestUnlockedLevel = 13,
+        currentPigLevel = 13,
+        onLevelClick = {},
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Preview(showBackground = true, widthDp = 390, name = "Potongan 4 (Lv 16-20)")
+@Composable
+fun SagaMapPage16To20Preview() {
+    SagaMapPage(
+        backgroundRes = R.drawable.bg_level_map_16_20,
+        nodes = PAGE_16_20_POSITIONS,
+        highestUnlockedLevel = 20,
+        currentPigLevel = 20,
+        onLevelClick = {},
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 1560, name = "Transisi Lv 10 ke Lv 11")
+@Composable
+fun SagaMapTransition10To11Preview() {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SagaMapPage(
+            backgroundRes = R.drawable.bg_level_map_6_10,
+            nodes = PAGE_6_10_POSITIONS,
+            highestUnlockedLevel = 11,
+            currentPigLevel = 11,
+            onLevelClick = {},
+            modifier = Modifier.fillMaxWidth()
+        )
+        SagaMapPage(
+            backgroundRes = R.drawable.bg_level_map_11_15,
+            nodes = PAGE_11_15_POSITIONS,
+            topTransitionRes = R.drawable.ic_grass_transition_1,
+            highestUnlockedLevel = 11,
+            currentPigLevel = 11,
+            onLevelClick = {},
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }

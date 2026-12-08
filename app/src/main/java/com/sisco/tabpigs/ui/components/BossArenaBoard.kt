@@ -81,7 +81,7 @@ fun BossArenaBoard(
     modifier: Modifier = Modifier,
     @DrawableRes bossDrawableRes: Int = R.drawable.ic_golden_pig_lv_1_10,
     @DrawableRes bombDrawableRes: Int = R.drawable.ic_pig_bomb_lv1_10,
-    @DrawableRes holeDrawableRes: Int = R.drawable.ic_mole
+    @DrawableRes holeDrawableRes: Int = R.drawable.ic_mole_lv_1_10
 ) {
     // Animasi Squash & Bounce + Hit Shake khusus saat Boss dipukul
     val bossScaleX = remember { Animatable(1f) }

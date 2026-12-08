@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,6 +64,7 @@ import com.sisco.tabpigs.utils.Globals.MAX_LEVEL
 import com.sisco.tabpigs.utils.ItemType
 import com.sisco.tabpigs.utils.SoundManager
 import com.sisco.tabpigs.utils.findActivity
+import com.sisco.tabpigs.utils.getLevelThemeAssets
 import com.sisco.tabpigs.utils.rememberInterstitialAd
 import com.sisco.tabpigs.utils.rememberSoundManager
 import kotlinx.coroutines.delay
@@ -84,22 +86,23 @@ fun PlayScreen(
     var level by remember { mutableIntStateOf(startLevel) }
     var targetScore by remember { mutableIntStateOf(calculateTargetScore(startLevel)) }
 
+    val themeAssets = getLevelThemeAssets(level)
     val isBossLevel = (level % 10 == 0)
     val bossMaxHp = getBossMaxHp(level)
-    val totalTime = if (isBossLevel) 30000L else 25000L
+    val totalTime = if (isBossLevel) getBossTotalTimeMs(level) else getNormalTotalTimeMs(level)
 
     var isGameRunning by remember { mutableStateOf(previewLevel != null) }
     var activeMoles by remember { mutableStateOf<List<ActiveMole>>(emptyList()) }
     var lastInteractedHole by remember { mutableIntStateOf(-1) }
     var timeLeftProgress by remember { mutableFloatStateOf(0f) }
 
-    // --- State Khusus Boss Level (Kelipatan 10) ---
+    // --- State Khusus Boss Level (Kelipatan 10: Lv 10, Lv 20, dst.) ---
     var bossHp by remember { mutableIntStateOf(getBossMaxHp(startLevel)) }
     var bossPhase by remember { mutableStateOf(BossPhase.ACTIVE) }
     var bossHoleIndex by remember { mutableIntStateOf(0) }
     var bombHoleIndex by remember { mutableIntStateOf(-1) }
     var bombClickable by remember { mutableStateOf(false) }
-    var hitsUntilDive by remember { mutableIntStateOf((8..10).random()) }
+    var hitsUntilDive by remember { mutableIntStateOf(getBossDiveHitRange(startLevel).random()) }
     var bossHitTrigger by remember { mutableIntStateOf(0) }
     var totalBossHits by remember { mutableIntStateOf(0) }
     var bossFloatingTexts by remember { mutableStateOf<List<BossHitFloatingText>>(emptyList()) }
@@ -119,6 +122,7 @@ fun PlayScreen(
     var floatingText by remember { mutableStateOf(listOf<FloatingTextData>()) }
 
     var safeSpawnsBomb by remember { mutableIntStateOf(0) }
+    var safeSpawnsGolden by remember { mutableIntStateOf(2) }
 
     var isCountingDown by remember { mutableStateOf(previewLevel == null) }
     var countdownValue by remember { mutableIntStateOf(3) }
@@ -129,7 +133,7 @@ fun PlayScreen(
         bossHoleIndex = (0..3).random()
         bombHoleIndex = -1
         bombClickable = false
-        hitsUntilDive = (8..10).random()
+        hitsUntilDive = getBossDiveHitRange(targetLevel).random()
         totalBossHits = 0
         bossFloatingTexts = emptyList()
     }
@@ -166,7 +170,7 @@ fun PlayScreen(
     }
 
     // --- Timer ---
-    LaunchedEffect(isGameRunning, isBossLevel) {
+    LaunchedEffect(isGameRunning, level) {
         if (isGameRunning && previewLevel == null) {
             val interval = 100L
             var timeElapsed = 0L
@@ -187,8 +191,9 @@ fun PlayScreen(
     }
 
     // --- State Machine Boss (Menyelam -> Muncul 1 Pig Bomb Acak -> Pindah Lubang) ---
-    LaunchedEffect(isGameRunning, isBossLevel, bossPhase) {
+    LaunchedEffect(isGameRunning, isBossLevel, bossPhase, level) {
         if (isGameRunning && isBossLevel && previewLevel == null) {
+            val trapDurationMs = if (level >= 20) 850L else 950L
             when (bossPhase) {
                 BossPhase.HIDING -> {
                     // Jeda singkat agar sisa ketukan pemain tidak langsung tidak sengaja mengenai Bomb
@@ -201,13 +206,13 @@ fun PlayScreen(
                 }
 
                 BossPhase.BOMB_TRAP -> {
-                    // Pig Bomb tampil ~950ms; jika tidak diklik, Bomb menghilang & Boss pindah ke lubang lain
-                    delay(950.milliseconds)
+                    // Jika Pig Bomb tidak diklik sampai durasi selesai, Bomb menghilang & Boss pindah ke lubang lain
+                    delay(trapDurationMs.milliseconds)
                     bombClickable = false
                     bombHoleIndex = -1
                     delay(120.milliseconds)
                     bossHoleIndex = (0..3).filter { it != bossHoleIndex }.random()
-                    hitsUntilDive = (8..10).random()
+                    hitsUntilDive = getBossDiveHitRange(level).random()
                     bossPhase = BossPhase.ACTIVE
                 }
 
@@ -215,7 +220,7 @@ fun PlayScreen(
                     // Setelah pemain terlanjur klik Bomb, Boss langsung pindah ke lubang baru
                     delay(160.milliseconds)
                     bossHoleIndex = (0..3).filter { it != bossHoleIndex }.random()
-                    hitsUntilDive = (8..10).random()
+                    hitsUntilDive = getBossDiveHitRange(level).random()
                     bossPhase = BossPhase.ACTIVE
                 }
 
@@ -244,13 +249,20 @@ fun PlayScreen(
 
                 // 2. Cek apakah perlu memunculkan mole baru
                 val hasPlayablePig = currentMoles.any { it.type != ItemType.BOMB }
+                val requiredExtraIntervalMs = if (currentMoles.size >= 2) {
+                    // Untuk lubang ke-3 di Lv 17+, beri jeda sedikit lebih santai agar pemain mudah menyesuaikan
+                    maxOf(config.extraSpawnIntervalMs, 480L)
+                } else {
+                    config.extraSpawnIntervalMs
+                }
+
                 val shouldSpawn = if (!hasPlayablePig) {
                     // Jika papan kosong atau hanya ada bomb, langsung munculkan pig agar pemain tidak menunggu
                     currentMoles.size < config.maxConcurrentMoles && (now - lastSpawnTimeMs) >= 120L
                 } else if (
                     currentMoles.size < config.maxConcurrentMoles &&
                     (now - lastSpawnTimeMs) >= 220L &&
-                    (now - lastExtraCheckTimeMs) >= config.extraSpawnIntervalMs
+                    (now - lastExtraCheckTimeMs) >= requiredExtraIntervalMs
                 ) {
                     // Roll probabilitas bertahap untuk memunculkan lubang ke-2 / ke-3 bersamaan
                     lastExtraCheckTimeMs = now
@@ -281,9 +293,14 @@ fun PlayScreen(
                             goldenSpawnedInRound == 0 && timeLeftProgress >= 0.50f -> 25
                             else -> config.goldenChance
                         }
+                        // Mulai Lv 11+, Golden Pig tidak boleh muncul berurutan (minimal 2 spawn non-golden di antaranya)
+                        val isGoldenCooldownReady = level < 11 || safeSpawnsGolden >= 2
 
                         val nextType = when {
-                            level >= 3 && !hasGolden && chance <= effectiveGoldenChance -> ItemType.GOLDEN
+                            level >= 3 &&
+                                !hasGolden &&
+                                isGoldenCooldownReady &&
+                                chance <= effectiveGoldenChance -> ItemType.GOLDEN
                             level >= 3 &&
                                 chance in (effectiveGoldenChance + 1)..(effectiveGoldenChance + config.bombChance) &&
                                 !hasBomb &&
@@ -293,6 +310,9 @@ fun PlayScreen(
 
                         if (nextType == ItemType.GOLDEN) {
                             goldenSpawnedInRound += 1
+                            safeSpawnsGolden = 0
+                        } else {
+                            safeSpawnsGolden += 1
                         }
 
                         if (nextType == ItemType.BOMB) {
@@ -332,11 +352,11 @@ fun PlayScreen(
     Box(modifier = Modifier.fillMaxSize()) {
 
         Image(
-            painter = painterResource(id = R.drawable.bg_whack_mole_lv1_10),
+            painter = painterResource(id = themeAssets.backgroundRes),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().alpha(0.9f)
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -507,6 +527,9 @@ fun PlayScreen(
                         bombClickable = bombClickable,
                         bossHitTrigger = bossHitTrigger,
                         floatingTexts = bossFloatingTexts,
+                        bossDrawableRes = themeAssets.goldenPigRes,
+                        bombDrawableRes = themeAssets.bombPigRes,
+                        holeDrawableRes = themeAssets.holeRes,
                         onBossHit = {
                             if (isGameRunning && bossPhase == BossPhase.ACTIVE && bossHp > 0) {
                                 bossHp = (bossHp - 1).coerceAtLeast(0)
@@ -625,15 +648,15 @@ fun PlayScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.ic_mole),
+                                    painter = painterResource(id = themeAssets.holeRes),
                                     contentDescription = null
                                 )
 
                                 if (isShowingPig || pigAlpha > 0.01f) {
                                     val (itemImage, itemPadding) = when (displayedItemType) {
-                                        ItemType.BOMB -> R.drawable.ic_pig_bomb_lv1_10 to PaddingValues(bottom = 27.dp)
-                                        ItemType.GOLDEN -> R.drawable.ic_golden_pig_lv_1_10 to PaddingValues(bottom = 27.dp, end = 4.dp)
-                                        ItemType.NORMAL -> R.drawable.ic_pig_lv1_10 to PaddingValues(bottom = 23.dp, end = 2.dp)
+                                        ItemType.BOMB -> themeAssets.bombPigRes to PaddingValues(bottom = 27.dp)
+                                        ItemType.GOLDEN -> themeAssets.goldenPigRes to PaddingValues(bottom = 27.dp, end = 4.dp)
+                                        ItemType.NORMAL -> themeAssets.normalPigRes to PaddingValues(bottom = 23.dp, end = 2.dp)
                                     }
                                     Image(
                                         painter = painterResource(id = itemImage),
@@ -705,7 +728,7 @@ fun PlayScreen(
                     // Tampilkan iklan terlebih dahulu sebelum lanjut ke level berikutnya / ke Saga Map
                     showAdThen {
                         if (level >= MAX_LEVEL) {
-                            // Sudah menamatkan level maksimal saat ini (Lv 10) -> langsung ke Saga Map
+                            // Sudah menamatkan level maksimal saat ini -> langsung ke Saga Map
                             onNavigateToSagaMap()
                         } else {
                             // Lanjut ke level berikutnya
@@ -715,6 +738,7 @@ fun PlayScreen(
                             timeLeftProgress = 0f
                             activeMoles = emptyList()
                             safeSpawnsBomb = 0
+                            safeSpawnsGolden = 2
                             lastInteractedHole = -1
 
                             resetBossState(level)
@@ -777,43 +801,58 @@ private data class LevelBalanceConfig(
 )
 
 /**
- * Target skor ramah kasual (cocok dimainkan santai 1 tangan) dan skalabel hingga level 100.
- * Dikelompokkan per 10 level (tier) agar cocok dengan pergantian tema/aset di tiap chapter.
- * Lv 1-10: 21, 24, 27, 30, 33, 36, 39, 42, 45, 48
+ * Target skor memakai pola gelombang per 10 level agar ada jeda adaptasi setelah mengalahkan Boss:
+ * - Lv 1–9  : 21, 24, 27, 30, 33, 36, 39, 42, 45
+ * - Lv 11–19: 36, 39, 42, 45, 48, 51, 54, 57, 60 (mulai setara Lv 6)
  */
 private fun calculateTargetScore(level: Int): Int {
     val safeLevel = level.coerceAtLeast(1)
     val tier = (safeLevel - 1) / 10
     val stageInTier = (safeLevel - 1) % 10
-    val tierBase = (21 + tier * 3).coerceAtMost(30)
-    return (tierBase + stageInTier * 3).coerceAtMost(60)
+    val tierBase = 21 + tier * 15
+    return tierBase + stageInTier * 3
+}
+
+/**
+ * Durasi bermain level normal: Lv 1–9 = 25 detik, Lv 11–19 = 28 detik.
+ */
+private fun getNormalTotalTimeMs(level: Int): Long {
+    return if (level <= 10) 25000L else 28000L
 }
 
 private fun getLevelBalanceConfig(level: Int): LevelBalanceConfig {
     val safeLevel = level.coerceAtLeast(1)
+    // Chapter 2 (Lv 11+) memulai ritme kecepatan & multi-spawn dari setara Lv 6 (mundur 5 tahap per chapter)
+    val tier = (safeLevel - 1) / 10
+    val effectiveLevel = (safeLevel - tier * 5).coerceAtLeast(1)
+
     return LevelBalanceConfig(
         maxConcurrentMoles = when {
             safeLevel <= 3 -> 1
-            safeLevel <= 10 -> 2
+            safeLevel <= 16 -> 2
             else -> 3
         },
-        // Makin tinggi level, makin cepat pengecekan & makin besar peluang multi-lubang muncul bersamaan
+        // Jeda cek multi-spawn mengikuti effectiveLevel (Lv 11 = setara Lv 6 yaitu 580ms -> turun ke 300ms)
         extraSpawnIntervalMs = when {
-            safeLevel <= 3 -> 1000L
-            else -> (700L - (safeLevel - 4) * 60L).coerceAtLeast(300L)
+            effectiveLevel <= 3 -> 1000L
+            else -> (700L - (effectiveLevel - 4) * 60L).coerceAtLeast(300L)
         },
-        // Lv 4: 20% (jarang), Lv 5: 32%, Lv 6: 44%, Lv 7: 56%, Lv 8: 68%, Lv 9: 80%, Lv 10+: 90%
+        // Lv 11 mulai di 44% (setara Lv 6), lalu naik ke maksimal 70%
         secondMoleChance = when {
-            safeLevel <= 3 -> 0
-            else -> (20 + (safeLevel - 4) * 12).coerceAtMost(70)
+            effectiveLevel <= 3 -> 0
+            else -> (20 + (effectiveLevel - 4) * 12).coerceAtMost(70)
         },
-        // Untuk Lv 11+ (lubang ke-3 juga diperkenalkan bertahap agar pemain tidak kaget)
+        // Lubang ke-3 baru terbuka di Lv 17–19 secara perlahan (15% -> 25% -> 35%)
         thirdMoleChance = when {
-            safeLevel <= 10 -> 0
-            else -> (20 + (safeLevel - 11) * 10).coerceAtMost(85)
+            safeLevel <= 16 -> 0
+            safeLevel == 17 -> 15
+            safeLevel == 18 -> 25
+            safeLevel == 19 -> 35
+            else -> (35 + (safeLevel - 20) * 10).coerceAtMost(70)
         },
-        normalDurationMs = (2200L - (safeLevel - 1) * 100L).coerceAtLeast(1100L),
-        goldenDurationMs = (1450L - (safeLevel - 1) * 30L).coerceAtLeast(950L),
+        // Durasi tampil babi biasa di Lv 11 = 1700ms (sama seperti Lv 6), turun bertahap ke 1100ms
+        normalDurationMs = (2200L - (effectiveLevel - 1) * 100L).coerceAtLeast(1100L),
+        goldenDurationMs = (1450L - (effectiveLevel - 1) * 30L).coerceAtLeast(950L),
         bombDurationMs = 1050L,
         goldenChance = 8,
         bombChance = if (safeLevel <= 3) 10 else 12
@@ -822,11 +861,27 @@ private fun getLevelBalanceConfig(level: Int): LevelBalanceConfig {
 
 /**
  * Total HP Boss pada kelipatan level 10.
- * Lv 10 = 50 pukulan, Lv 20 = 60 pukulan, dst. (mentok 90 agar tetap nyaman dimainkan kasual).
+ * Lv 10 = 50 pukulan, Lv 20 = 65 pukulan, dst. (mentok 95 agar tetap nyaman dimainkan kasual).
  */
 private fun getBossMaxHp(level: Int): Int {
     val bossTier = ((level - 1) / 10).coerceAtLeast(0)
-    return (50 + bossTier * 10).coerceAtMost(90)
+    return (50 + bossTier * 15).coerceAtMost(95)
+}
+
+/**
+ * Waktu bertarung Boss (Lv 10 = 30 detik, Lv 20 = 36 detik, mentok 48 detik).
+ */
+private fun getBossTotalTimeMs(level: Int): Long {
+    val bossTier = ((level - 1) / 10).coerceAtLeast(0)
+    return (30000L + bossTier * 6000L).coerceAtMost(48000L)
+}
+
+/**
+ * Jumlah pukulan sebelum Boss menyelam & memunculkan jebakan Pig Bomb.
+ * Lv 10 = 8..10 pukulan, Lv 20+ = 7..9 pukulan.
+ */
+private fun getBossDiveHitRange(level: Int): IntRange {
+    return if (level >= 20) 7..9 else 8..10
 }
 
 @Preview(showSystemUi = true)
@@ -837,6 +892,18 @@ fun PlayMenuScreenPreview() {
 
 @Preview(showSystemUi = true)
 @Composable
+fun PlayLv11ScreenPreview() {
+    PlayScreen(onNavigateBack = {}, previewLevel = 11)
+}
+
+@Preview(showSystemUi = true)
+@Composable
 fun PlayBossScreenPreview() {
     PlayScreen(onNavigateBack = {}, previewLevel = 10)
+}
+
+@Preview(showSystemUi = true)
+@Composable
+fun PlayBoss20ScreenPreview() {
+    PlayScreen(onNavigateBack = {}, previewLevel = 20)
 }
