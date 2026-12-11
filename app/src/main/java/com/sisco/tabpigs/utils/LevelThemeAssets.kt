@@ -16,17 +16,17 @@ fun getLevelThemeAssets(level: Int): LevelThemeAssets {
         LevelThemeAssets(
             backgroundRes = R.drawable.bg_whack_mole_lv1_10,
             holeRes = R.drawable.ic_mole_lv_1_10,
-            normalPigRes = R.drawable.ic_pig_lv1_10,
-            goldenPigRes = R.drawable.ic_golden_pig_lv_1_10,
-            bombPigRes = R.drawable.ic_pig_bomb_lv1_10
+            normalPigRes = R.drawable.ic_pig_lv_1_10,
+            goldenPigRes = R.drawable.ic_pig_golden_lv_1_10,
+            bombPigRes = R.drawable.ic_pig_bomb_lv_1_10
         )
     } else {
         LevelThemeAssets(
             backgroundRes = R.drawable.bg_whack_mole_lv11_20,
             holeRes = R.drawable.ic_mole_lv_11_20,
             normalPigRes = R.drawable.ic_pig_lv_11_20,
-            goldenPigRes = R.drawable.ic_golden_pig_lv_11_20,
-            bombPigRes = R.drawable.ic_pig_bomb_lv11_20
+            goldenPigRes = R.drawable.ic_pig_golden_lv_11_20,
+            bombPigRes = R.drawable.ic_pig_bomb_lv_11_20
         )
     }
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,8 +78,8 @@ fun BossArenaBoard(
     onBombHit: () -> Unit,
     onFloatingTextFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    @DrawableRes bossDrawableRes: Int = R.drawable.ic_golden_pig_lv_1_10,
-    @DrawableRes bombDrawableRes: Int = R.drawable.ic_pig_bomb_lv1_10,
+    @DrawableRes bossDrawableRes: Int = R.drawable.ic_pig_golden_lv_1_10,
+    @DrawableRes bombDrawableRes: Int = R.drawable.ic_pig_bomb_lv_1_10,
     @DrawableRes holeDrawableRes: Int = R.drawable.ic_mole_lv_1_10
 ) {
     // Animasi Squash & Bounce + Hit Shake khusus saat Boss dipukul
@@ -122,7 +121,7 @@ fun BossArenaBoard(
         }
     }
 
-    // Grid 2x2 lubang besar agar Boss Golden Pig (ukuran 2x) tampil dominan dan nyaman di-tap
+    // Grid 2x2 lubang besar: semua layer memakai kanvas 1:1 (512x512) yang sama agar otomatis presisi
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -178,7 +177,7 @@ fun BossArenaBoard(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        // Lubang Mole diperbesar menyesuaikan grid 2x2
+                        // Lubang Mole (kanvas 1:1 penuh mengikuti kotak 2x2)
                         Image(
                             painter = painterResource(id = holeDrawableRes),
                             contentDescription = null,
@@ -186,7 +185,7 @@ fun BossArenaBoard(
                             modifier = Modifier.fillMaxSize()
                         )
 
-                        // Giant Golden Pig Boss (~2x ukuran babi normal)
+                        // Giant Golden Pig Boss (kanvas 1:1 penuh sejajar dengan lubang)
                         if (isShowingBoss || bossAlpha > 0.01f) {
                             Image(
                                 painter = painterResource(id = bossDrawableRes),
@@ -197,31 +196,29 @@ fun BossArenaBoard(
                                     .graphicsLayer {
                                         translationY = bossTranslationY
                                         translationX = if (holeIndex == bossHoleIndex) bossShakeX.value else 0f
-                                        scaleX = if (holeIndex == bossHoleIndex) bossScaleX.value * 1.12f else 1.12f
-                                        scaleY = if (holeIndex == bossHoleIndex) bossScaleY.value * 1.12f else 1.12f
+                                        scaleX = if (holeIndex == bossHoleIndex) bossScaleX.value else 1f
+                                        scaleY = if (holeIndex == bossHoleIndex) bossScaleY.value else 1f
                                         alpha = bossAlpha
                                     }
-                                    .padding(PaddingValues(bottom = 48.dp, end = 4.dp))
                             )
                         }
 
-                        // Pig Bomb Jebakan saat Boss bersembunyi
+                        // Pig Bomb Jebakan saat Boss bersembunyi (kanvas 1:1 penuh sejajar dengan lubang)
                         if (isShowingBomb || bombAlpha > 0.01f) {
                             Image(
                                 painter = painterResource(id = bombDrawableRes),
                                 contentDescription = "Pig Bomb Trap",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .fillMaxSize(0.75f)
+                                    .fillMaxSize()
                                     .graphicsLayer {
                                         translationY = bombTranslationY
                                         alpha = bombAlpha
                                     }
-                                    .padding(PaddingValues(bottom = 30.dp))
                             )
                         }
 
-                        // Floating Text acak (-1 atau +1 HP) di sekitar Boss/lubang
+                        // Floating Text acak (-1 atau +5 HP) di sekitar Boss/lubang
                         val holeTexts = floatingTexts.filter { it.holeIndex == holeIndex }
                         holeTexts.forEach { floatingItem ->
                             BossFloatingBubbleText(

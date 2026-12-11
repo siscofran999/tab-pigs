@@ -10,7 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -649,24 +648,27 @@ fun PlayScreen(
                             ) {
                                 Image(
                                     painter = painterResource(id = themeAssets.holeRes),
-                                    contentDescription = null
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
                                 )
 
                                 if (isShowingPig || pigAlpha > 0.01f) {
-                                    val (itemImage, itemPadding) = when (displayedItemType) {
-                                        ItemType.BOMB -> themeAssets.bombPigRes to PaddingValues(bottom = 27.dp)
-                                        ItemType.GOLDEN -> themeAssets.goldenPigRes to PaddingValues(bottom = 27.dp, end = 4.dp)
-                                        ItemType.NORMAL -> themeAssets.normalPigRes to PaddingValues(bottom = 23.dp, end = 2.dp)
+                                    val itemImage = when (displayedItemType) {
+                                        ItemType.BOMB -> themeAssets.bombPigRes
+                                        ItemType.GOLDEN -> themeAssets.goldenPigRes
+                                        ItemType.NORMAL -> themeAssets.normalPigRes
                                     }
                                     Image(
                                         painter = painterResource(id = itemImage),
                                         contentDescription = "Pig",
+                                        contentScale = ContentScale.Fit,
                                         modifier = Modifier
+                                            .fillMaxSize()
                                             .graphicsLayer {
                                                 translationY = pigTranslationY
                                                 alpha = pigAlpha
                                             }
-                                            .padding(itemPadding)
                                     )
                                 }
 
