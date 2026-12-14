@@ -104,6 +104,19 @@ class InterstitialAdManager(private val context: Context) {
             onAdDismiss()
         }
     }
+
+    companion object {
+        private const val NEXT_LEVEL_AD_INTERVAL = 2
+        private var completedLevelCount = 0
+
+        /**
+         * Mengembalikan true setiap 2 kali pemain berhasil naik level (Next Level).
+         */
+        fun shouldShowAdOnNextLevel(): Boolean {
+            completedLevelCount += 1
+            return completedLevelCount % NEXT_LEVEL_AD_INTERVAL == 0
+        }
+    }
 }
 
 @Composable
