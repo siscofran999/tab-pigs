@@ -14,6 +14,7 @@ ads = "1.3.0"
 composeBom = "2026.06.00"
 activityCompose = "1.13.0"
 navigationCompose = "2.9.8"
+googlePlayUpdateKtx="2.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -32,6 +33,7 @@ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "u
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+google-play-update-ktx = { group = "com.google.android.play", name = "app-update-ktx", version.ref = "googlePlayUpdateKtx" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

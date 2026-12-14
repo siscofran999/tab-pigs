@@ -11,4 +11,7 @@
     <string name="saga_map_title">PETA LEVEL</string>
     <string name="play_level">MAIN LV. %d</string>
     <string name="play_boss_level">LAWAN BOSS LV. %d</string>
+    <string name="update_ready_message">Update baru siap dipasang.</string>
+    <string name="restart">Restart</string>
+    <string name="close">Tutup</string>
 </resources>
